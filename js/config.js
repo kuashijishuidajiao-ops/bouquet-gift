@@ -204,7 +204,7 @@ window.BOUQUET_CONFIG = {
   categories: ['全部', '主花', '配花', '叶材'],
 
   /**
-   * 花材清单（共 40 款：23 主花 / 7 配花 / 10 叶材，顺序即底部选花栏顺序）
+   * 花材清单（共 41 款：23 主花 / 8 配花 / 10 叶材，顺序即底部选花栏顺序）
    * - baseWidth: 针对 0.97 满幅大花捧校准（视觉高度落在 0.15~0.22 画布高，轻松舒展容纳 20+ 枝）
    * - headY: 实测花头/顶部视觉重心相对图片自身高度的比例
    * - naturalLean: 素材原图自然弯曲朝向（1 = 向右，-1 = 向左，0 = 对称）
@@ -235,9 +235,10 @@ window.BOUQUET_CONFIG = {
     { id: 'daisy_white',          file: 'daisy_white.png',          name: '白色雏菊',       category: '主花', baseWidth: 0.154, headY: 0.26, naturalLean:  0 },
     { id: 'bellflower_blue',      file: 'bellflower_blue.png',      name: '蓝色风铃草',     category: '主花', baseWidth: 0.148, headY: 0.26, naturalLean:  0 },
 
-    // 配花（7 款）
+    // 配花（8 款）
     { id: 'babys_breath_white',   file: 'babys_breath_white.png',   name: '白色满天星',     category: '配花', baseWidth: 0.160, headY: 0.25, naturalLean:  1 },
     { id: 'babys_breath_pink',    file: 'babys_breath_pink.png',    name: '粉色满天星',     category: '配花', baseWidth: 0.162, headY: 0.25, naturalLean:  0 },
+    { id: 'mimosa_yellow',        file: 'mimosa_yellow.png',        name: '金合欢绒球',     category: '配花', baseWidth: 0.136, headY: 0.27, naturalLean:  0 },
     { id: 'forget_me_not_blue',   file: 'forget_me_not_blue.png',   name: '蓝勿忘我',       category: '配花', baseWidth: 0.148, headY: 0.25, naturalLean:  0 },
     { id: 'lavender_purple',      file: 'lavender_purple.png',      name: '薰衣草',         category: '配花', baseWidth: 0.126, headY: 0.28, naturalLean:  0 },
     { id: 'chamomile_white',      file: 'chamomile_white.png',      name: '洋甘菊',         category: '配花', baseWidth: 0.136, headY: 0.23, naturalLean:  0 },

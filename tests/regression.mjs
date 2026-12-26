@@ -406,7 +406,7 @@ async function runTests() {
       };
     })()`);
 
-    assert.equal(calibReport.loadedAssets, calibReport.totalConfig, '全部 40 张花材必须成功加载');
+    assert.equal(calibReport.loadedAssets, calibReport.totalConfig, `全部 ${calibReport.totalConfig} 张花材必须成功加载`);
     assert.ok(calibReport.monotonic && calibReport.contourStart === 0 && calibReport.contourEnd === 1, '前唇轮廓必须覆盖 [0, 1] 且单调');
     assert.ok(calibReport.emptyHintVisible, '空花捧时应展示温柔空态引导提示');
     for (const item of calibReport.heights) {
@@ -414,7 +414,7 @@ async function runTests() {
       assert.ok(item.hNorm >= 0.14 && item.hNorm <= 0.25, `${item.id} 视觉高度 hNorm=${item.hNorm} 应在协调区间 [0.14, 0.25]`);
     }
     await screenshot('00_empty_wrapper.png');
-    console.log(`  PASS: ${calibReport.loadedAssets}/40 素材校准通过，空态引导正常`);
+    console.log(`  PASS: ${calibReport.loadedAssets}/${calibReport.totalConfig} 素材校准通过，空态引导正常`);
 
     // =========================================================================
     // Suite B: 智能扇形排布 + 自动镜像对称验证（10 枝花）
@@ -816,17 +816,17 @@ async function runTests() {
     await sleep(160);
     await screenshot('07_new_flowers_20_stems.png');
 
-    // 4. 40 款新花材图鉴验收束（14 枝，覆盖全部 7 款新品搭配现有叶材）
+    // 4. 41 款新花材图鉴验收束（15 枝，覆盖全部新品含金合欢绒球搭配现有叶材）
     await openRoom('suite_new40', '&scene=day');
     const stemsNew40 = [
       'eucalyptus_green_01', 'ming_fern_01', 'dusty_miller_silver', 'pennycress_green_02',
-      'babys_breath_pink', 'forget_me_not_blue', 'bunny_tail_cream',
+      'mimosa_yellow', 'babys_breath_pink', 'forget_me_not_blue', 'bunny_tail_cream',
       'rose_ice_blue', 'rose_caramel', 'hydrangea_lilac', 'calla_lily_white', 'poppy_coral', 'freesia_yellow', 'peony_blush',
     ];
     for (const id of stemsNew40) await pickAndCommit(id);
     await sleep(180);
     await screenshot('14_new_40_catalog_showcase.png');
-    console.log('  PASS: 已生成 03/06/07 与 14_new_40_catalog_showcase.png，下锥体 0 像素穿帮');
+    console.log('  PASS: 已生成 03/06/07 与 14_new_40_catalog_showcase.png（含金合欢绒球），下锥体 0 像素穿帮');
 
     // =========================================================================
     // Suite H: 匿名留言 + 收花展示模式 + 单枝删除 + 撤回 + 清图自动存档与刷新恢复
