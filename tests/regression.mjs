@@ -410,8 +410,8 @@ async function runTests() {
     assert.ok(calibReport.monotonic && calibReport.contourStart === 0 && calibReport.contourEnd === 1, '前唇轮廓必须覆盖 [0, 1] 且单调');
     assert.ok(calibReport.emptyHintVisible, '空花捧时应展示温柔空态引导提示');
     for (const item of calibReport.heights) {
-      assert.ok(item.bw >= 0.09 && item.bw <= 0.27, `${item.id} baseWidth=${item.bw} 应在校准区间 [0.09, 0.27]`);
-      assert.ok(item.hNorm >= 0.175 && item.hNorm <= 0.315, `${item.id} 视觉高度 hNorm=${item.hNorm} 应在协调区间 [0.175, 0.315]`);
+      assert.ok(item.bw >= 0.075 && item.bw <= 0.20, `${item.id} baseWidth=${item.bw} 应在校准区间 [0.075, 0.20]`);
+      assert.ok(item.hNorm >= 0.135 && item.hNorm <= 0.245, `${item.id} 视觉高度 hNorm=${item.hNorm} 应在协调区间 [0.135, 0.245]`);
     }
     await screenshot('00_empty_wrapper.png');
     console.log(`  PASS: ${calibReport.loadedAssets}/${calibReport.totalConfig} 素材校准通过，空态引导正常`);
