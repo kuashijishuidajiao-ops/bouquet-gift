@@ -30,9 +30,9 @@ window.BOUQUET_CONFIG = {
     nightStartHour: 18,
   },
 
-  // 花朵间柔和自然掩映光影（垂直于花材正面的柔和漫射光 + 对称接触 AO + 遮挡退暗 + 入袋纵深 + 昼夜联动，DOM 与导出 100% 同源）
+  // 花朵间柔和自然掩映光影（当前已关闭，保持全部层级花朵明亮原色；DOM 与导出 100% 同源）
   depthShadow: {
-    enabled: true,
+    enabled: false,
     // 兼容旧字段（供外部或调试参考）
     contact: { offsetX: 0, offsetY: 1.5, blur: 6.5, color: 'rgba(76, 38, 20, 0.42)' },
     ambient: { offsetX: 0, offsetY: 3.5, blur: 15, color: 'rgba(88, 48, 27, 0.22)' },

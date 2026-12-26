@@ -713,6 +713,7 @@
     const rot = p.rotation || { originX: 0.5, originY: 0.65 };
     const scene = p.scene === 'night' || p.scene === 'day' ? p.scene : 'neutral';
     const lightingCfg = p.lightingCfg || {};
+    const shadingOn = lightingCfg.enabled !== false;
     const presets = lightingCfg.presets || {};
     const preset = presets[scene] || presets.neutral || {
       contact: { offsetX: 3.5, offsetY: 5.5, blur: 5, color: '#4c2614', alpha: 0.38 },
@@ -775,7 +776,7 @@
       };
 
       // 1) 构建当前花的纯色轮廓遮罩，投射到下层花叶（source-atop）与后层包装纸
-      if (lightingCfg.enabled !== false) {
+      if (shadingOn) {
         sctx.save();
         sctx.globalCompositeOperation = 'source-over';
         sctx.filter = 'none';
@@ -855,29 +856,33 @@
         drawHalo('#fffcf0', 2.2, 0.96, 1.5);
       }
 
-      // 3) 按真实被遮挡度 + 图层深度 + 方向 A 星露谷暖彩鲜活调色绘制清晰花体
-      const occ = occlusions[i];
-      const layerFrac = n > 1 ? 1 - i / (n - 1) : 0; // 0=最前排, 1=最底层
-      const lit = Math.max(
-        0.72,
-        (preset.baseBrightness || 1)
-          - occ * (preset.occBrightnessDrop || 0.16)
-          - layerFrac * (preset.layerBrightnessDrop || 0.04)
-      );
-      const con = preset.baseContrast == null ? 1 : preset.baseContrast;
-      const sat = Math.max(0.75, (preset.baseSaturation == null ? 1 : preset.baseSaturation) - occ * (preset.occSatDrop || 0.06));
-      const sep = Math.min(0.28, (preset.sepiaBase || 0) + occ * (preset.sepiaOcc || 0));
-
+      // 3) 按真实被遮挡度 + 图层深度 + 方向 A 星露谷暖彩鲜活调色绘制清晰花体（关闭光照时保留 100% 原色亮度）
       fctx.save();
       fctx.globalCompositeOperation = 'source-over';
       fctx.imageSmoothingEnabled = true;
       fctx.imageSmoothingQuality = 'high';
       if (hasFilter) {
-        const parts = [`brightness(${lit.toFixed(3)})`];
-        if (Math.abs(con - 1) > 0.005) parts.push(`contrast(${con.toFixed(3)})`);
-        if (Math.abs(sat - 1) > 0.005) parts.push(`saturate(${sat.toFixed(3)})`);
-        if (sep > 0.004) parts.push(`sepia(${sep.toFixed(3)})`);
-        fctx.filter = parts.join(' ');
+        if (shadingOn) {
+          const occ = occlusions[i];
+          const layerFrac = n > 1 ? 1 - i / (n - 1) : 0; // 0=最前排, 1=最底层
+          const lit = Math.max(
+            0.72,
+            (preset.baseBrightness || 1)
+              - occ * (preset.occBrightnessDrop || 0.16)
+              - layerFrac * (preset.layerBrightnessDrop || 0.04)
+          );
+          const con = preset.baseContrast == null ? 1 : preset.baseContrast;
+          const sat = Math.max(0.75, (preset.baseSaturation == null ? 1 : preset.baseSaturation) - occ * (preset.occSatDrop || 0.06));
+          const sep = Math.min(0.28, (preset.sepiaBase || 0) + occ * (preset.sepiaOcc || 0));
+
+          const parts = [`brightness(${lit.toFixed(3)})`];
+          if (Math.abs(con - 1) > 0.005) parts.push(`contrast(${con.toFixed(3)})`);
+          if (Math.abs(sat - 1) > 0.005) parts.push(`saturate(${sat.toFixed(3)})`);
+          if (sep > 0.004) parts.push(`sepia(${sep.toFixed(3)})`);
+          fctx.filter = parts.join(' ');
+        } else {
+          fctx.filter = 'none';
+        }
       }
       drawLocal(fctx);
       fctx.restore();
@@ -885,65 +890,67 @@
 
     const caches = p.caches || {};
 
-    // 4) 花茎“入袋纵深渐暗”（仅作用于花材不透明像素）
-    if (caches.pocketDepth && preset.pocketFade && preset.pocketFade.alpha > 0) {
-      fctx.save();
-      fctx.globalCompositeOperation = 'source-atop';
-      fctx.filter = 'none';
-      fctx.drawImage(caches.pocketDepth, 0, 0, W, H);
-      fctx.restore();
+    if (shadingOn) {
+      // 4) 花茎“入袋纵深渐暗”（仅作用于花材不透明像素）
+      if (caches.pocketDepth && preset.pocketFade && preset.pocketFade.alpha > 0) {
+        fctx.save();
+        fctx.globalCompositeOperation = 'source-atop';
+        fctx.filter = 'none';
+        fctx.drawImage(caches.pocketDepth, 0, 0, W, H);
+        fctx.restore();
+      }
+
+      // 4.5) 方向 A：轻柔暖蜂蜜色融景润色（严格 source-atop，绝不污染透明背景，也不发灰）
+      if (scene !== 'neutral' && preset.warmTintColor) {
+        fctx.save();
+        fctx.globalCompositeOperation = 'source-atop';
+        fctx.filter = 'none';
+        fctx.fillStyle = preset.warmTintColor;
+        fctx.fillRect(0, 0, W, H);
+        fctx.restore();
+      }
+
+      // 5) 昼夜场景氛围光影融合（仅作用于花材）
+      if (scene === 'day' && preset.sunGlazeAlpha > 0) {
+        fctx.save();
+        fctx.globalCompositeOperation = 'source-atop';
+        fctx.filter = 'none';
+        const sg = fctx.createRadialGradient(W * 0.50, H * 0.32, W * 0.05, W * 0.50, H * 0.34, W * 0.52);
+        sg.addColorStop(0, `rgba(255, 252, 238, ${preset.sunGlazeAlpha.toFixed(3)})`);
+        sg.addColorStop(1, 'rgba(255, 252, 238, 0)');
+        fctx.fillStyle = sg;
+        fctx.fillRect(0, 0, W, H);
+        fctx.restore();
+      } else if (scene === 'night') {
+        fctx.save();
+        fctx.globalCompositeOperation = 'source-atop';
+        fctx.filter = 'none';
+        const rimA = preset.lanternRimAlpha || 0.16;
+        // 左上 & 右上两盏酒馆壁灯投向花束外缘的暖橙灯晕
+        const lgL = fctx.createRadialGradient(W * 0.14, H * 0.24, W * 0.02, W * 0.18, H * 0.28, W * 0.38);
+        lgL.addColorStop(0, `rgba(255, 178, 86, ${rimA.toFixed(3)})`);
+        lgL.addColorStop(1, 'rgba(255, 160, 62, 0)');
+        fctx.fillStyle = lgL;
+        fctx.fillRect(0, 0, W, H);
+
+        const lgR = fctx.createRadialGradient(W * 0.86, H * 0.24, W * 0.02, W * 0.82, H * 0.28, W * 0.38);
+        lgR.addColorStop(0, `rgba(255, 178, 86, ${rimA.toFixed(3)})`);
+        lgR.addColorStop(1, 'rgba(255, 160, 62, 0)');
+        fctx.fillStyle = lgR;
+        fctx.fillRect(0, 0, W, H);
+
+        // 袋口深处暖暗压角，增强花束与夜景的融合立体感
+        const vigA = preset.nightVignetteAlpha || 0.16;
+        const nv = fctx.createLinearGradient(0, H * 0.18, 0, H * 0.56);
+        nv.addColorStop(0, 'rgba(38, 16, 6, 0)');
+        nv.addColorStop(1, `rgba(38, 16, 6, ${vigA.toFixed(3)})`);
+        fctx.fillStyle = nv;
+        fctx.fillRect(0, 0, W, H);
+        fctx.restore();
+      }
     }
 
-    // 4.5) 方向 A：轻柔暖蜂蜜色融景润色（严格 source-atop，绝不污染透明背景，也不发灰）
-    if (scene !== 'neutral' && preset.warmTintColor) {
-      fctx.save();
-      fctx.globalCompositeOperation = 'source-atop';
-      fctx.filter = 'none';
-      fctx.fillStyle = preset.warmTintColor;
-      fctx.fillRect(0, 0, W, H);
-      fctx.restore();
-    }
-
-    // 5) 昼夜场景氛围光影融合（仅作用于花材）
-    if (scene === 'day' && preset.sunGlazeAlpha > 0) {
-      fctx.save();
-      fctx.globalCompositeOperation = 'source-atop';
-      fctx.filter = 'none';
-      const sg = fctx.createRadialGradient(W * 0.50, H * 0.32, W * 0.05, W * 0.50, H * 0.34, W * 0.52);
-      sg.addColorStop(0, `rgba(255, 252, 238, ${preset.sunGlazeAlpha.toFixed(3)})`);
-      sg.addColorStop(1, 'rgba(255, 252, 238, 0)');
-      fctx.fillStyle = sg;
-      fctx.fillRect(0, 0, W, H);
-      fctx.restore();
-    } else if (scene === 'night') {
-      fctx.save();
-      fctx.globalCompositeOperation = 'source-atop';
-      fctx.filter = 'none';
-      const rimA = preset.lanternRimAlpha || 0.16;
-      // 左上 & 右上两盏酒馆壁灯投向花束外缘的暖橙灯晕
-      const lgL = fctx.createRadialGradient(W * 0.14, H * 0.24, W * 0.02, W * 0.18, H * 0.28, W * 0.38);
-      lgL.addColorStop(0, `rgba(255, 178, 86, ${rimA.toFixed(3)})`);
-      lgL.addColorStop(1, 'rgba(255, 160, 62, 0)');
-      fctx.fillStyle = lgL;
-      fctx.fillRect(0, 0, W, H);
-
-      const lgR = fctx.createRadialGradient(W * 0.86, H * 0.24, W * 0.02, W * 0.82, H * 0.28, W * 0.38);
-      lgR.addColorStop(0, `rgba(255, 178, 86, ${rimA.toFixed(3)})`);
-      lgR.addColorStop(1, 'rgba(255, 160, 62, 0)');
-      fctx.fillStyle = lgR;
-      fctx.fillRect(0, 0, W, H);
-
-      // 袋口深处暖暗压角，增强花束与夜景的融合立体感
-      const vigA = preset.nightVignetteAlpha || 0.16;
-      const nv = fctx.createLinearGradient(0, H * 0.18, 0, H * 0.56);
-      nv.addColorStop(0, 'rgba(38, 16, 6, 0)');
-      nv.addColorStop(1, `rgba(38, 16, 6, ${vigA.toFixed(3)})`);
-      fctx.fillStyle = nv;
-      fctx.fillRect(0, 0, W, H);
-      fctx.restore();
-    }
-
-    // 6) 下锥体防穿帮遮罩（裁掉任何越界到透明背景的下垂花茎）
+    // 6) 下锥体防穿帮遮罩（始终启用，裁掉任何越界到透明背景的下垂花茎）
     if (caches.pocketMask) {
       fctx.save();
       fctx.globalCompositeOperation = 'destination-in';
@@ -953,7 +960,7 @@
     }
 
     // 7) 包装纸面投射影严格裁切在包装纸轮廓内（0 阴影漏到透明空气/窗外！）
-    if (caches.wrapperMask) {
+    if (shadingOn && caches.wrapperMask) {
       wctx.save();
       wctx.globalCompositeOperation = 'destination-in';
       wctx.filter = 'none';
@@ -964,7 +971,9 @@
     targetCtx.save();
     targetCtx.imageSmoothingEnabled = true;
     targetCtx.imageSmoothingQuality = 'high';
-    targetCtx.drawImage(scratch.wrapperShadow, 0, 0, W, H);
+    if (shadingOn) {
+      targetCtx.drawImage(scratch.wrapperShadow, 0, 0, W, H);
+    }
     targetCtx.drawImage(scratch.flowers, 0, 0, W, H);
     targetCtx.restore();
 
