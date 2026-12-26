@@ -1,0 +1,11 @@
+{
+  "name": "bouquet-gift",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/regression.mjs"
+  },
+  "dependencies": {
+    "@edgeone/pages-blob": "^0.0.21"
+  }
+}

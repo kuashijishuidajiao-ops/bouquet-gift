@@ -51,6 +51,24 @@ function createMemoryKV() {
   };
 }
 
+function createMemoryBlobStore() {
+  const map = new Map();
+  const getCalls = [];
+  const setCalls = [];
+  return {
+    async get(key, opts) {
+      getCalls.push({ key, opts: opts || {} });
+      return map.has(key) ? map.get(key) : null;
+    },
+    async set(key, val, opts) {
+      setCalls.push({ key, opts: opts || {} });
+      map.set(key, String(val));
+    },
+    getCalls,
+    setCalls,
+  };
+}
+
 function readNodeRequestBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -60,7 +78,7 @@ function readNodeRequestBody(req) {
   });
 }
 
-function startStaticServer(apiController = { enabled: false, kv: null }) {
+function startStaticServer(apiController = { enabled: false, kv: null, blob: null }) {
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (req, res) => {
       const rawUrl = req.url || '/';
@@ -82,7 +100,9 @@ function startStaticServer(apiController = { enabled: false, kv: null }) {
             if (bodyBuf.length) init.body = bodyBuf;
           }
           const webReq = new Request(fullUrl, init);
-          const env = apiController.kv ? { BOUQUET_KV: apiController.kv } : {};
+          const env = {};
+          if (apiController.kv) env.BOUQUET_KV = apiController.kv;
+          if (apiController.blob) env.__BLOB_STORE__ = apiController.blob;
           const webRes = await bouquetApiHandler({ request: webReq, params: {}, env });
           const outHeaders = {};
           webRes.headers.forEach((v, k) => { outHeaders[k] = v; });
@@ -249,7 +269,7 @@ function parsePngHeader(buf) {
 }
 
 async function runTests() {
-  const apiController = { enabled: false, kv: null };
+  const apiController = { enabled: false, kv: null, blob: null };
   const { server, baseUrl } = await startStaticServer(apiController);
   const browserPath = findBrowser();
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bouquet-test-'));
@@ -1051,18 +1071,52 @@ async function runTests() {
     await screenshot('13_lighting_overlap_night.png');
     console.log(`  PASS: 昼夜切换、全套像素装饰、物理遮挡度(${lightCheck.occlusions.join(', ')}) 与 4 张实景快照验证通过`);
 
-    // --------------------------------------------------------- Suite J: EdgeOne KV 后端 + 双人实时共创同步
-    console.log('\n[Suite J] EdgeOne Pages KV 后端接口与双人实时共创同步...');
+    // --------------------------------------------------------- Suite J: EdgeOne KV / Blob 双后端 + 双人实时共创同步
+    console.log('\n[Suite J] EdgeOne Pages KV / Blob 双后端与双人实时共创同步...');
     apiController.enabled = true;
     apiController.kv = null;
+    apiController.blob = null;
 
-    // 1) 未绑定 KV 时应返回 503 并提示 BOUQUET_KV
+    // 1) 无 KV 且无 Blob 运行时应返回 503 并提示 BOUQUET_KV
     const pingUnbound = await fetch(`${baseUrl}/api/bouquet?ping=1`);
     const pingUnboundBody = await pingUnbound.json();
-    assert.equal(pingUnbound.status, 503, '未绑定 KV 应返回 503');
+    assert.equal(pingUnbound.status, 503, '无存储后端时应返回 503');
     assert.ok(String(pingUnboundBody.error || '').includes('BOUQUET_KV'), '503 提示应包含 BOUQUET_KV');
 
-    // 2) 绑定模拟 KV 后 ping 应返回 200 且含 no-store
+    // 1.5) 模拟 EdgeOne Blob 强一致读写后端
+    const memBlob = createMemoryBlobStore();
+    apiController.blob = memBlob;
+    const pingBlob = await fetch(`${baseUrl}/api/bouquet?ping=1`);
+    const pingBlobBody = await pingBlob.json();
+    assert.equal(pingBlob.status, 200, 'Blob 后端 ping 应返回 200');
+    assert.equal(pingBlobBody.ok, true, 'Blob ping 应返回 ok: true');
+    assert.equal(pingBlobBody.storage, 'edgeone-blob', 'Blob ping 应标识 edgeone-blob');
+    assert.equal(pingBlobBody.blobReady, true, 'Blob ping 应返回 blobReady: true');
+    assert.equal(memBlob.getCalls[0]?.opts?.consistency, 'strong', 'Blob 读取必须使用 strong 强一致模式');
+
+    const blobPostRes = await fetch(`${baseUrl}/api/bouquet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        room: 'suite_blob_check',
+        flower: { id: 'b_1', type: 'rose_pink', x: 0.5, y: 0.36, angle: 0, flipX: false, note: 'blob ok' },
+      }),
+    });
+    const blobPostBody = await blobPostRes.json();
+    assert.equal(blobPostRes.status, 200);
+    assert.equal(blobPostBody.storage, 'edgeone-blob');
+    assert.equal(blobPostBody.flowers.length, 1);
+    assert.equal(memBlob.setCalls[0]?.key, 'rooms/suite_blob_check.json', 'Blob key 应使用 rooms/<room>.json');
+    assert.equal(memBlob.setCalls[0]?.opts?.cacheControl, 'no-store', 'Blob 写入应设置 no-store');
+
+    const blobGetRes = await fetch(`${baseUrl}/api/bouquet?room=suite_blob_check`);
+    const blobGetBody = await blobGetRes.json();
+    assert.equal(blobGetRes.status, 200);
+    assert.equal(blobGetBody.storage, 'edgeone-blob');
+    assert.equal(blobGetBody.flowers[0].note, 'blob ok');
+    apiController.blob = null;
+
+    // 2) 绑定模拟 KV 后 ping 应返回 200 且含 no-store（优先于 Blob）
     const memKv = createMemoryKV();
     apiController.kv = memKv;
     const pingOk = await fetch(`${baseUrl}/api/bouquet?ping=1`);
@@ -1232,10 +1286,11 @@ async function runTests() {
       const afterClearA = await evalIn(send, 'window.__BOUQUET_DEBUG__.getState()');
       assert.equal(afterClearA.flowers.length, 0, '另一端同步后应正确清空画布');
 
-      console.log('  PASS: EdgeOne KV 探活、双人实时共创同步、草稿防覆盖、manualLayer 同步、删除与清空同步全部通过');
+      console.log('  PASS: EdgeOne Blob 强一致与 KV 双后端、双人实时共创同步、草稿防覆盖、manualLayer/删除/清空同步全部通过');
     } finally {
       apiController.enabled = false;
       apiController.kv = null;
+      apiController.blob = null;
       await cdp.send('Target.closeTarget', { targetId: targetIdB }).catch(() => {});
     }
 

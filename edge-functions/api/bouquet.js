@@ -1,20 +1,27 @@
 /**
- * 腾讯云 EdgeOne Pages Edge Function — 花束多人共创 KV 后端
+ * 腾讯云 EdgeOne Pages (Makers) Edge Function — 花束多人共创存储后端
  *
  * 路由映射：/api/bouquet
- * 绑定要求：在 EdgeOne Pages 控制台绑定 KV 命名空间，变量名 BOUQUET_KV
+ * 存储策略（自动选择，零配置开箱即用）：
+ *   1. 若控制台已绑定 EdgeOne KV（变量名 BOUQUET_KV），优先使用 KV。
+ *   2. 否则默认使用免审批的 EdgeOne Pages Blob 存储（@edgeone/pages-blob），
+ *      强制使用 { consistency: 'strong' } 强一致读取，写入立即对所有朋友可见。
  *
  * 支持接口：
- *   OPTIONS /api/bouquet                      -> CORS 预检
- *   GET     /api/bouquet?ping=1               -> 健康检查与 KV 绑定探测
- *   GET     /api/bouquet?room=xxx             -> { room, flowers, updatedAt, storage }
- *   POST    /api/bouquet { room, flower, index } -> 插入单枝花
- *   PUT     /api/bouquet { room, flowers }       -> 整份覆盖（撤回/恢复存档）
+ *   OPTIONS /api/bouquet                                     -> CORS 预检
+ *   GET     /api/bouquet?ping=1                              -> 健康检查与存储后端探测
+ *   GET     /api/bouquet?room=xxx                            -> { room, flowers, updatedAt, storage }
+ *   POST    /api/bouquet { room, flower, index }             -> 插入单枝花
+ *   PUT     /api/bouquet { room, flowers }                   -> 整份覆盖（撤回/恢复存档）
  *   PATCH   /api/bouquet { room, id, patch, move, targetIndex } -> 更新属性或调整图层
- *   DELETE  /api/bouquet?room=xxx&id=yyy      -> 删除单枝（无 id 时写入空数组清空房间）
+ *   DELETE  /api/bouquet?room=xxx&id=yyy                     -> 删除单枝（无 id 时写入空数组清空房间）
  */
 
-const KEY_PREFIX = 'bouquet:room:';
+import { getStore } from '@edgeone/pages-blob';
+
+const KV_KEY_PREFIX = 'bouquet:room:';
+const BLOB_STORE_NAME = 'bouquet-rooms';
+const BLOB_KEY_PREFIX = 'rooms/';
 const MAX_ROOM_LEN = 64;
 const MAX_FLOWERS = 120;
 const MAX_NOTE_LEN = 60;
@@ -50,6 +57,38 @@ function resolveKv(env) {
   return null;
 }
 
+function resolveBackend(env) {
+  const kv = resolveKv(env);
+  if (kv) {
+    return {
+      storage: 'edgeone-kv',
+      keyFor: (room) => `${KV_KEY_PREFIX}${room}`,
+      get: (key) => kv.get(key),
+      put: (key, value) => kv.put(key, value),
+    };
+  }
+
+  let blobStore = env && env.__BLOB_STORE__ ? env.__BLOB_STORE__ : null;
+  if (!blobStore) {
+    try {
+      blobStore = getStore({ name: BLOB_STORE_NAME, consistency: 'strong' });
+    } catch {
+      return null;
+    }
+  }
+
+  if (blobStore && typeof blobStore.get === 'function' && typeof blobStore.set === 'function') {
+    return {
+      storage: 'edgeone-blob',
+      keyFor: (room) => `${BLOB_KEY_PREFIX}${room}.json`,
+      get: (key) => blobStore.get(key, { consistency: 'strong' }),
+      put: (key, value) => blobStore.set(key, value, { cacheControl: 'no-store' }),
+    };
+  }
+
+  return null;
+}
+
 function clamp(v, lo, hi) {
   const n = Number(v);
   if (!Number.isFinite(n)) return lo;
@@ -60,6 +99,7 @@ function sanitizeRoom(raw) {
   const s = String(raw || '')
     .trim()
     .replace(/[\s\u0000-\u001f\u007f]+/g, '_')
+    .replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5]/g, '_')
     .slice(0, MAX_ROOM_LEN);
   return s || 'default';
 }
@@ -102,9 +142,9 @@ function nextTimestamp(prev) {
   return Math.max(Date.now(), (Number(prev) || 0) + 1);
 }
 
-async function readRoom(kv, room) {
-  const key = KEY_PREFIX + room;
-  const raw = await kv.get(key);
+async function readRoom(backend, room) {
+  const key = backend.keyFor(room);
+  const raw = await backend.get(key);
   if (!raw) {
     return { room, flowers: [], updatedAt: 0 };
   }
@@ -120,14 +160,14 @@ async function readRoom(kv, room) {
   }
 }
 
-async function writeRoom(kv, room, flowers, prevUpdatedAt) {
+async function writeRoom(backend, room, flowers, prevUpdatedAt) {
   const clean = normalizeFlowers(flowers);
   const record = {
     room,
     flowers: clean,
     updatedAt: nextTimestamp(prevUpdatedAt),
   };
-  await kv.put(KEY_PREFIX + room, JSON.stringify(record));
+  await backend.put(backend.keyFor(room), JSON.stringify(record));
   return record;
 }
 
@@ -137,6 +177,16 @@ async function readJsonBody(request) {
   } catch {
     return null;
   }
+}
+
+function storageUnavailableResponse(detail) {
+  return jsonResponse({
+    ok: false,
+    kvBound: false,
+    blobReady: false,
+    error: detail || '当前环境未配置 EdgeOne KV（BOUQUET_KV）且 Blob 存储不可用',
+    code: 'STORAGE_UNAVAILABLE',
+  }, 503);
 }
 
 export async function onRequest(context) {
@@ -152,37 +202,40 @@ export async function onRequest(context) {
   }
 
   const url = new URL(request.url);
-  const kv = resolveKv(env);
+  const backend = resolveBackend(env);
 
   if (method === 'GET' && url.searchParams.get('ping') === '1') {
-    if (!kv) {
-      return jsonResponse({
-        ok: false,
-        storage: 'edgeone-kv',
-        kvBound: false,
-        error: '未绑定 EdgeOne KV 命名空间，请在 EdgeOne Pages 控制台绑定变量名 BOUQUET_KV',
-        code: 'KV_NOT_BOUND',
-      }, 503);
+    if (!backend) {
+      return storageUnavailableResponse();
     }
-    return jsonResponse({ ok: true, storage: 'edgeone-kv', kvBound: true }, 200);
+    if (backend.storage === 'edgeone-kv') {
+      return jsonResponse({ ok: true, storage: 'edgeone-kv', kvBound: true }, 200);
+    }
+    try {
+      await backend.get(`${BLOB_KEY_PREFIX}__ping__.json`);
+      return jsonResponse({ ok: true, storage: 'edgeone-blob', blobReady: true }, 200);
+    } catch (err) {
+      return storageUnavailableResponse(
+        err && err.message
+          ? `EdgeOne Blob 暂不可用：${err.message}`
+          : 'EdgeOne Blob 暂不可用'
+      );
+    }
   }
 
-  if (!kv) {
-    return jsonResponse({
-      error: '未绑定 EdgeOne KV 命名空间，请在 EdgeOne Pages 控制台绑定变量名 BOUQUET_KV',
-      code: 'KV_NOT_BOUND',
-    }, 503);
+  if (!backend) {
+    return storageUnavailableResponse();
   }
 
   try {
     if (method === 'GET') {
       const room = sanitizeRoom(url.searchParams.get('room'));
-      const data = await readRoom(kv, room);
+      const data = await readRoom(backend, room);
       return jsonResponse({
         room: data.room,
         flowers: data.flowers,
         updatedAt: data.updatedAt,
-        storage: 'edgeone-kv',
+        storage: backend.storage,
       });
     }
 
@@ -197,7 +250,7 @@ export async function onRequest(context) {
         return jsonResponse({ error: '花材数据格式无效' }, 400);
       }
 
-      const cur = await readRoom(kv, room);
+      const cur = await readRoom(backend, room);
       const flowers = cur.flowers.filter((f) => f.id !== flower.id);
       if (flowers.length >= MAX_FLOWERS) {
         return jsonResponse({ error: `单捧花最多容纳 ${MAX_FLOWERS} 枝花` }, 400);
@@ -210,8 +263,8 @@ export async function onRequest(context) {
         flowers.push(flower);
       }
 
-      const saved = await writeRoom(kv, room, flowers, cur.updatedAt);
-      return jsonResponse(saved);
+      const saved = await writeRoom(backend, room, flowers, cur.updatedAt);
+      return jsonResponse({ ...saved, storage: backend.storage });
     }
 
     if (method === 'PUT') {
@@ -220,9 +273,9 @@ export async function onRequest(context) {
         return jsonResponse({ error: '缺少 flowers 数组' }, 400);
       }
       const room = sanitizeRoom(body.room);
-      const cur = await readRoom(kv, room);
-      const saved = await writeRoom(kv, room, body.flowers, cur.updatedAt);
-      return jsonResponse(saved);
+      const cur = await readRoom(backend, room);
+      const saved = await writeRoom(backend, room, body.flowers, cur.updatedAt);
+      return jsonResponse({ ...saved, storage: backend.storage });
     }
 
     if (method === 'PATCH') {
@@ -232,7 +285,7 @@ export async function onRequest(context) {
       }
       const room = sanitizeRoom(body.room);
       const id = String(body.id);
-      const cur = await readRoom(kv, room);
+      const cur = await readRoom(backend, room);
       const flowers = cur.flowers.slice();
       const idx = flowers.findIndex((f) => f.id === id);
 
@@ -241,6 +294,7 @@ export async function onRequest(context) {
           room: cur.room,
           flowers: cur.flowers,
           updatedAt: cur.updatedAt,
+          storage: backend.storage,
         });
       }
 
@@ -271,18 +325,18 @@ export async function onRequest(context) {
         }
       }
 
-      const saved = await writeRoom(kv, room, flowers, cur.updatedAt);
-      return jsonResponse(saved);
+      const saved = await writeRoom(backend, room, flowers, cur.updatedAt);
+      return jsonResponse({ ...saved, storage: backend.storage });
     }
 
     if (method === 'DELETE') {
       const room = sanitizeRoom(url.searchParams.get('room'));
       const id = url.searchParams.get('id');
-      const cur = await readRoom(kv, room);
+      const cur = await readRoom(backend, room);
       const nextFlowers = id ? cur.flowers.filter((f) => f.id !== String(id)) : [];
       // 清空时写入带单调递增 updatedAt 的空数组，避免多端轮询因 updatedAt=0 忽略清空
-      const saved = await writeRoom(kv, room, nextFlowers, cur.updatedAt);
-      return jsonResponse(saved);
+      const saved = await writeRoom(backend, room, nextFlowers, cur.updatedAt);
+      return jsonResponse({ ...saved, storage: backend.storage });
     }
 
     return jsonResponse({ error: `不支持的请求方法: ${method}` }, 405);
