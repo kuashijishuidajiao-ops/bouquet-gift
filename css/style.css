@@ -467,7 +467,7 @@ button { -webkit-appearance: none; appearance: none; }
 .note-bubble {
   position: absolute;
   left: 50%;
-  top: 10px;
+  top: 58px;
   transform: translateX(-50%);
   z-index: 6;
   min-width: 200px;
@@ -631,6 +631,9 @@ body.theme-night .stage-zoom-toggle.is-active {
   text-shadow: 1px 1px 0 rgba(255, 240, 242, .85);
 }
 @media (max-width: 400px) {
+  .note-bubble {
+    top: 50px;
+  }
   .stage-hud-right {
     gap: 4px;
     right: 6px;
