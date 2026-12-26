@@ -480,7 +480,8 @@ async function runTests() {
     await pickAndCommit('rose_pink');
     await clickEl('.cat-tab[data-cat="叶材"]');
     const leafTabCount = await evalJS('document.querySelectorAll(".tray-item").length');
-    assert.ok(leafTabCount === 10, '叶材分类下应展示 10 款叶材');
+    const expectedLeafCount = await evalJS('window.BOUQUET_CONFIG.flowers.filter(f => f.category === "叶材").length');
+    assert.equal(leafTabCount, expectedLeafCount, `叶材分类下应展示 ${expectedLeafCount} 款叶材`);
     await clickEl('.tray-item[data-type="eucalyptus_green_01"]');
 
     // 点击角度数值按钮测试一键归零，再通过键盘 [ / ] 与 F 翻转、前移一层
@@ -826,7 +827,17 @@ async function runTests() {
     for (const id of stemsNew40) await pickAndCommit(id);
     await sleep(180);
     await screenshot('14_new_40_catalog_showcase.png');
-    console.log('  PASS: 已生成 03/06/07 与 14_new_40_catalog_showcase.png（含金合欢绒球），下锥体 0 像素穿帮');
+    // 5. 50 款完整图鉴新品验收束（14 枝，覆盖全部 10 款 Batch 3 新增花材与叶材）
+    await openRoom('suite_new50', '&scene=day');
+    const stemsNew50 = [
+      'dusty_miller_02', 'dusty_miller_03', 'eucalyptus_green_04', 'ming_fern_04', 'pennycress_green_04',
+      'mimosa_yellow', 'billy_ball_yellow', 'sea_holly_blue', 'cotton_white',
+      'orchid_blush', 'rose_ice_blue', 'rose_caramel', 'hydrangea_lilac', 'poppy_coral',
+    ];
+    for (const id of stemsNew50) await pickAndCommit(id);
+    await sleep(180);
+    await screenshot('15_new_50_catalog_showcase.png');
+    console.log('  PASS: 已生成 03/06/07 与 14/15_new_50_catalog_showcase.png，下锥体 0 像素穿帮');
 
     // =========================================================================
     // Suite H: 匿名留言 + 收花展示模式 + 单枝删除 + 撤回 + 清图自动存档与刷新恢复

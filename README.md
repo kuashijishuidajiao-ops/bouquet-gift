@@ -41,7 +41,7 @@ bouquet-gift/
 ├── edge-functions/
 │   └── api/bouquet.js          # 腾讯云 EdgeOne Pages KV 后端接口 (/api/bouquet)
 ├── js/
-│   ├── config.js               # 41 款花材配置、前唇轮廓、光影预设与存储模式 ('auto')
+│   ├── config.js               # 50 款花材配置、前唇轮廓、光影预设与存储模式 ('auto')
 │   ├── imageUtils.js           # 边缘 BFS 去白底、波浪前层裁切、光影合成与导出绘制
 │   ├── storage.js              # 异步存储抽象（本地 localStorage / 云端 EdgeOne KV）+ 本地存档
 │   ├── ambiance.js             # 彩带鹦鹉、窗台小鸟、萤火虫与欢呼粒子
@@ -50,7 +50,7 @@ bouquet-gift/
 ├── tests/
 │   ├── regression.mjs          # 端到端回归测试套件（Suites A–J，含真实 Edge Function KV 测试）
 │   └── output/                 # 最近一次回归生成的截图、透明底 PNG 与奶油底分享卡样本
-└── assets/                     # 41 张花材/叶材 PNG + wrapper.png + 昼夜背景 + 像素装饰/图标
+└── assets/                     # 50 张花材/叶材 PNG + wrapper.png + 昼夜背景 + 像素装饰/图标
 ```
 
 > `assets/` 中的素材已从原始 1728×2304 图裁掉透明留白并缩到最长边 900px（包装纸 1200px），并清除了 alpha≤15 的噪点；原始图仍保留在桌面 `花贴图/`。

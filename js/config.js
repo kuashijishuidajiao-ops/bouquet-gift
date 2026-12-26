@@ -204,13 +204,13 @@ window.BOUQUET_CONFIG = {
   categories: ['全部', '主花', '配花', '叶材'],
 
   /**
-   * 花材清单（共 41 款：23 主花 / 8 配花 / 10 叶材，顺序即底部选花栏顺序）
+   * 花材清单（共 50 款：24 主花 / 11 配花 / 15 叶材，顺序即底部选花栏顺序）
    * - baseWidth: 针对 0.97 满幅大花捧校准（视觉高度落在 0.15~0.22 画布高，轻松舒展容纳 20+ 枝）
    * - headY: 实测花头/顶部视觉重心相对图片自身高度的比例
    * - naturalLean: 素材原图自然弯曲朝向（1 = 向右，-1 = 向左，0 = 对称）
    */
   flowers: [
-    // 主花（23 款）
+    // 主花（24 款）
     { id: 'rose_pink',            file: 'rose_pink.png',            name: '粉玫瑰',         category: '主花', baseWidth: 0.146, headY: 0.24, naturalLean:  1 },
     { id: 'rose_peach',           file: 'rose_peach.png',           name: '蜜桃粉玫瑰',     category: '主花', baseWidth: 0.146, headY: 0.24, naturalLean:  1 },
     { id: 'rose_apricot',         file: 'rose_apricot.png',         name: '杏色玫瑰',       category: '主花', baseWidth: 0.146, headY: 0.24, naturalLean:  1 },
@@ -227,6 +227,7 @@ window.BOUQUET_CONFIG = {
     { id: 'poppy_coral',          file: 'poppy_coral.png',          name: '橘粉虞美人',     category: '主花', baseWidth: 0.116, headY: 0.20, naturalLean:  0 },
     { id: 'freesia_yellow',       file: 'freesia_yellow.png',       name: '暖黄小苍兰',     category: '主花', baseWidth: 0.115, headY: 0.16, naturalLean:  0 },
     { id: 'lily_white',           file: 'lily_white.png',           name: '白百合',         category: '主花', baseWidth: 0.168, headY: 0.24, naturalLean:  1 },
+    { id: 'orchid_blush',         file: 'orchid_blush.png',         name: '白粉蝴蝶兰',     category: '主花', baseWidth: 0.120, headY: 0.26, naturalLean:  1 },
     { id: 'lisianthus_lavender',  file: 'lisianthus_lavender.png',  name: '浅紫洋桔梗',     category: '主花', baseWidth: 0.150, headY: 0.23, naturalLean:  0 },
     { id: 'carnation_pink',       file: 'carnation_pink.png',       name: '粉色康乃馨',     category: '主花', baseWidth: 0.142, headY: 0.23, naturalLean:  1 },
     { id: 'tulip_peach',          file: 'tulip_peach.png',          name: '蜜桃郁金香',     category: '主花', baseWidth: 0.124, headY: 0.22, naturalLean:  0 },
@@ -235,26 +236,34 @@ window.BOUQUET_CONFIG = {
     { id: 'daisy_white',          file: 'daisy_white.png',          name: '白色雏菊',       category: '主花', baseWidth: 0.154, headY: 0.26, naturalLean:  0 },
     { id: 'bellflower_blue',      file: 'bellflower_blue.png',      name: '蓝色风铃草',     category: '主花', baseWidth: 0.148, headY: 0.26, naturalLean:  0 },
 
-    // 配花（8 款）
+    // 配花（11 款）
     { id: 'babys_breath_white',   file: 'babys_breath_white.png',   name: '白色满天星',     category: '配花', baseWidth: 0.160, headY: 0.25, naturalLean:  1 },
     { id: 'babys_breath_pink',    file: 'babys_breath_pink.png',    name: '粉色满天星',     category: '配花', baseWidth: 0.162, headY: 0.25, naturalLean:  0 },
     { id: 'mimosa_yellow',        file: 'mimosa_yellow.png',        name: '金合欢绒球',     category: '配花', baseWidth: 0.136, headY: 0.27, naturalLean:  0 },
+    { id: 'billy_ball_yellow',    file: 'billy_ball_yellow.png',    name: '黄金球',         category: '配花', baseWidth: 0.135, headY: 0.24, naturalLean: -1 },
+    { id: 'sea_holly_blue',       file: 'sea_holly_blue.png',       name: '蓝刺头',         category: '配花', baseWidth: 0.143, headY: 0.27, naturalLean:  0 },
+    { id: 'cotton_white',         file: 'cotton_white.png',         name: '暖白棉花枝',     category: '配花', baseWidth: 0.101, headY: 0.23, naturalLean:  0 },
     { id: 'forget_me_not_blue',   file: 'forget_me_not_blue.png',   name: '蓝勿忘我',       category: '配花', baseWidth: 0.148, headY: 0.25, naturalLean:  0 },
     { id: 'lavender_purple',      file: 'lavender_purple.png',      name: '薰衣草',         category: '配花', baseWidth: 0.126, headY: 0.28, naturalLean:  0 },
     { id: 'chamomile_white',      file: 'chamomile_white.png',      name: '洋甘菊',         category: '配花', baseWidth: 0.136, headY: 0.23, naturalLean:  0 },
     { id: 'hypericum_berry_pink', file: 'hypericum_berry_pink.png', name: '粉红火龙珠',     category: '配花', baseWidth: 0.110, headY: 0.24, naturalLean:  0 },
     { id: 'bunny_tail_cream',     file: 'bunny_tail_cream.png',     name: '奶油兔尾草',     category: '配花', baseWidth: 0.134, headY: 0.28, naturalLean:  0 },
 
-    // 叶材（10 款）
-    { id: 'dusty_miller_silver',  file: 'dusty_miller_silver.png',  name: '银叶菊',         category: '叶材', baseWidth: 0.146, headY: 0.27, naturalLean:  1 },
+    // 叶材（15 款）
+    { id: 'dusty_miller_silver',  file: 'dusty_miller_silver.png',  name: '银叶菊·单枝',    category: '叶材', baseWidth: 0.146, headY: 0.27, naturalLean:  1 },
+    { id: 'dusty_miller_02',      file: 'dusty_miller_02.png',      name: '银叶菊·双枝',    category: '叶材', baseWidth: 0.166, headY: 0.28, naturalLean: -1 },
+    { id: 'dusty_miller_03',      file: 'dusty_miller_03.png',      name: '银叶菊·弯枝',    category: '叶材', baseWidth: 0.191, headY: 0.24, naturalLean: -1 },
     { id: 'eucalyptus_green_01',  file: 'eucalyptus_green_01.png',  name: '尤加利叶·单枝',  category: '叶材', baseWidth: 0.098, headY: 0.25, naturalLean:  1 },
     { id: 'eucalyptus_green_02',  file: 'eucalyptus_green_02.png',  name: '尤加利叶·双枝',  category: '叶材', baseWidth: 0.134, headY: 0.25, naturalLean: -1 },
     { id: 'eucalyptus_green_03',  file: 'eucalyptus_green_03.png',  name: '尤加利叶·直枝',  category: '叶材', baseWidth: 0.100, headY: 0.25, naturalLean:  1 },
+    { id: 'eucalyptus_green_04',  file: 'eucalyptus_green_04.png',  name: '尤加利叶·垂弧枝', category: '叶材', baseWidth: 0.120, headY: 0.23, naturalLean:  1 },
     { id: 'ming_fern_01',         file: 'ming_fern_01.png',         name: '蓬莱松·一枝',    category: '叶材', baseWidth: 0.132, headY: 0.28, naturalLean:  1 },
     { id: 'ming_fern_02',         file: 'ming_fern_02.png',         name: '蓬莱松·双枝',    category: '叶材', baseWidth: 0.142, headY: 0.29, naturalLean:  0 },
     { id: 'ming_fern_03',         file: 'ming_fern_03.png',         name: '蓬莱松·弯枝',    category: '叶材', baseWidth: 0.146, headY: 0.24, naturalLean: -1 },
+    { id: 'ming_fern_04',         file: 'ming_fern_04.png',         name: '蓬莱松·羽簇枝',  category: '叶材', baseWidth: 0.188, headY: 0.28, naturalLean:  0 },
     { id: 'pennycress_green_01',  file: 'pennycress_green_01.png',  name: '绿铃草·单枝',    category: '叶材', baseWidth: 0.078, headY: 0.27, naturalLean:  0 },
     { id: 'pennycress_green_02',  file: 'pennycress_green_02.png',  name: '绿铃草·茂密',    category: '叶材', baseWidth: 0.112, headY: 0.25, naturalLean:  1 },
     { id: 'pennycress_green_03',  file: 'pennycress_green_03.png',  name: '绿铃草·三枝',    category: '叶材', baseWidth: 0.090, headY: 0.27, naturalLean: -1 },
+    { id: 'pennycress_green_04',  file: 'pennycress_green_04.png',  name: '绿铃草·轻垂枝',  category: '叶材', baseWidth: 0.168, headY: 0.23, naturalLean:  1 },
   ],
 };
