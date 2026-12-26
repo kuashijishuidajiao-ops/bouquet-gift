@@ -1009,6 +1009,82 @@ async function runTests() {
     assert.ok(dayCheer.celebrationCount >= 1 && dayCheer.isCheering && dayCheer.activeBurstParticles > 0, '白天插花完成应触发欢呼彩带与小鸟扑翅');
     await screenshot('10_desktop_day_tavern.png');
 
+    // 特写放大模式验收（1.65× 花口特写 + 空白平移 + 缩放态精准拖花 + 切回全景复位）
+    const zoomIconOk = await evalJS(`(() => {
+      const img = document.querySelector('#zoomIcon');
+      return Boolean(img && img.complete && img.naturalWidth > 0 && img.getAttribute('src').includes('icon_zoom_in.png'));
+    })()`);
+    assert.ok(zoomIconOk, '放大镜特写图标应加载无损');
+
+    await clickEl('#btnZoomToggle');
+    await sleep(360); // 等待 280ms 推镜过渡完成
+    const zoomOn = await evalJS(`(() => {
+      const st = window.__BOUQUET_DEBUG__.getState();
+      const stageR = document.querySelector('#stage').getBoundingClientRect();
+      const camR = document.querySelector('#stageCamera').getBoundingClientRect();
+      return {
+        zoom: st.zoom,
+        label: document.querySelector('#zoomLabel')?.textContent || '',
+        ratio: Number((camR.width / stageR.width).toFixed(2)),
+        iconSrc: document.querySelector('#zoomIcon')?.getAttribute('src') || '',
+      };
+    })()`);
+    assert.ok(zoomOn.zoom.active && zoomOn.zoom.scale === 1.65, '点击特写按钮应进入 1.65× 特写态');
+    assert.ok(zoomOn.label === '全景' && zoomOn.iconSrc.includes('icon_zoom_out.png'), '特写态下按钮应切为全景与缩小图标');
+    assert.ok(Math.abs(zoomOn.ratio - 1.65) < 0.08, `特写态镜头实际缩放比应约为 1.65 (实测 ${zoomOn.ratio})`);
+    await screenshot('16_desktop_day_zoom_focus.png');
+
+    // 拖拽画布空白区域平移视角（下方包装纸无花区）
+    const txBeforePan = zoomOn.zoom.tx;
+    await evalJS(`(() => {
+      const stage = document.querySelector('#stage');
+      const r = stage.getBoundingClientRect();
+      const sx = r.left + r.width * 0.15;
+      const sy = r.top + r.height * 0.88;
+      stage.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: sx, clientY: sy, pointerId: 31, button: 0 }));
+      stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: sx + 90, clientY: sy + 40, pointerId: 31 }));
+      stage.dispatchEvent(new PointerEvent('pointerup',   { bubbles: true, cancelable: true, clientX: sx + 90, clientY: sy + 40, pointerId: 31 }));
+    })()`);
+    await sleep(60);
+    const afterPan = await evalJS('window.__BOUQUET_DEBUG__.getState().zoom');
+    assert.ok(afterPan.tx > txBeforePan && afterPan.tx <= 0 && afterPan.tx >= -0.6501, `特写态拖空白处应平滑平移且不越界 (before=${txBeforePan}, after=${afterPan.tx})`);
+
+    // 特写态点选并精准拖拽一枝花（验证基于 stageCamera 1:1 映射不乱跳）
+    const zoomDragResult = await evalJS(`(async () => {
+      const beforeList = window.__BOUQUET_DEBUG__.getState().flowers;
+      const target = beforeList[beforeList.length - 1];
+      const beforeX = target.x;
+      const camR = document.querySelector('#stageCamera').getBoundingClientRect();
+      const el = document.querySelector('.flower[data-key="' + target.id + '"] img');
+      const er = el.getBoundingClientRect();
+      const cx = er.left + er.width * 0.5;
+      const cy = er.top + er.height * 0.28;
+      const stage = document.querySelector('#stage');
+      stage.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, pointerId: 32, button: 0 }));
+      stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: cx + 40, clientY: cy, pointerId: 32 }));
+      stage.dispatchEvent(new PointerEvent('pointerup',   { bubbles: true, cancelable: true, clientX: cx + 40, clientY: cy, pointerId: 32 }));
+      await new Promise((r) => setTimeout(r, 80));
+      const after = window.__BOUQUET_DEBUG__.getState().flowers.find((f) => f.id === target.id);
+      const expectedDx = 40 / camR.width;
+      return {
+        beforeX,
+        afterX: after.x,
+        actualDx: after.x - beforeX,
+        expectedDx,
+        selectedId: window.__BOUQUET_DEBUG__.getState().selectedId,
+      };
+    })()`);
+    assert.ok(
+      Math.abs(zoomDragResult.actualDx - zoomDragResult.expectedDx) < 0.015,
+      `特写态拖花位移应 1:1 精准对应镜头 (actualDx=${zoomDragResult.actualDx.toFixed(4)}, expected=${zoomDragResult.expectedDx.toFixed(4)})`
+    );
+
+    // 切回全景并确认复位
+    await clickEl('#btnZoomToggle');
+    await sleep(340);
+    const zoomOff = await evalJS('window.__BOUQUET_DEBUG__.getState().zoom');
+    assert.ok(!zoomOff.active && zoomOff.scale === 1 && zoomOff.tx === 0 && zoomOff.ty === 0, '切回全景后镜头应彻底复位');
+
     // 点击右上角昼夜切换按钮切到夜晚暖橙灯光，再插一枝抓拍萤火虫欢舞 + 暖金彩带
     await clickEl('#btnSceneToggle');
     await sleep(750); // 等待 650ms 昼夜淡入淡出完成
@@ -1038,6 +1114,12 @@ async function runTests() {
     await clickEl('#btnDone');
     await sleep(180);
     await screenshot('12_mobile_night_celebration.png');
+
+    await clickEl('#btnZoomToggle');
+    await sleep(340);
+    await screenshot('17_mobile_zoom_focus.png');
+    await clickEl('#btnZoomToggle');
+    await sleep(300);
 
     // 复刻夜晚 4 枝花花间掩映场景（尤加利压在玫瑰后方 vs 外侧未遮挡叶材）验证物理遮挡度与接触投影
     await setViewport(430, 880, 2);

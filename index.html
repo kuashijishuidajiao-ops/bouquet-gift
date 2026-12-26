@@ -49,24 +49,26 @@
     <!-- 画布区：极简留白，突出花束本身 -->
     <main class="stage-wrap">
       <div id="stage" class="stage" aria-label="花束画布">
-        <!-- 仅页面展示的柔和落地影（不参与透明底 PNG 导出） -->
-        <div class="wrapper-shadow" aria-hidden="true"></div>
-        <!-- 后层包装纸 z:1 -->
-        <img id="wrapperBack" class="wrapper-layer wrapper-back" alt="" draggable="false">
-        <!-- 花朵真实掩映光影合成层 z:2（与导出管线 100% 同源，pointer-events: none） -->
-        <canvas id="flowersCanvas" class="flowers-canvas" aria-hidden="true"></canvas>
-        <!-- 花朵几何占位与交互辅助层 z:2（保持原有 DOM 语义与测试选择器兼容） -->
-        <div id="flowers" class="flowers"></div>
-        <!-- 前层包装纸 z:3（沿真实波浪翻折轮廓裁切 + 袋口内影），pointer-events: none -->
-        <canvas id="wrapperFront" class="wrapper-layer wrapper-front" aria-hidden="true"></canvas>
+        <div id="stageCamera" class="stage-camera">
+          <!-- 仅页面展示的柔和落地影（不参与透明底 PNG 导出） -->
+          <div class="wrapper-shadow" aria-hidden="true"></div>
+          <!-- 后层包装纸 z:1 -->
+          <img id="wrapperBack" class="wrapper-layer wrapper-back" alt="" draggable="false">
+          <!-- 花朵真实掩映光影合成层 z:2（与导出管线 100% 同源，pointer-events: none） -->
+          <canvas id="flowersCanvas" class="flowers-canvas" aria-hidden="true"></canvas>
+          <!-- 花朵几何占位与交互辅助层 z:2（保持原有 DOM 语义与测试选择器兼容） -->
+          <div id="flowers" class="flowers"></div>
+          <!-- 前层包装纸 z:3（沿真实波浪翻折轮廓裁切 + 袋口内影），pointer-events: none -->
+          <canvas id="wrapperFront" class="wrapper-layer wrapper-front" aria-hidden="true"></canvas>
 
-        <!-- 同平面星露谷风窗台小鸟与吧台散落花瓣（全部 pointer-events: none，不阻挡任何操作） -->
-        <div class="stage-companions" aria-hidden="true">
-          <!-- 白天：吧台散落小花瓣 + 两只正统星露谷风像素小鸟（插花完成欢呼雀跃！） -->
-          <img class="bar-petals bar-petals-left" src="assets/decor/bar_petals_left.png" alt="" draggable="false">
-          <img class="bar-petals bar-petals-right" src="assets/decor/bar_petals_right.png" alt="" draggable="false">
-          <img id="birdLeft" class="stage-bird stage-bird-left" src="assets/decor/bird_blue_idle.png" alt="" draggable="false">
-          <img id="birdRight" class="stage-bird stage-bird-right" src="assets/decor/bird_robin_idle.png" alt="" draggable="false">
+          <!-- 同平面星露谷风窗台小鸟与吧台散落花瓣（全部 pointer-events: none，不阻挡任何操作） -->
+          <div class="stage-companions" aria-hidden="true">
+            <!-- 白天：吧台散落小花瓣 + 两只正统星露谷风像素小鸟（插花完成欢呼雀跃！） -->
+            <img class="bar-petals bar-petals-left" src="assets/decor/bar_petals_left.png" alt="" draggable="false">
+            <img class="bar-petals bar-petals-right" src="assets/decor/bar_petals_right.png" alt="" draggable="false">
+            <img id="birdLeft" class="stage-bird stage-bird-left" src="assets/decor/bird_blue_idle.png" alt="" draggable="false">
+            <img id="birdRight" class="stage-bird stage-bird-right" src="assets/decor/bird_robin_idle.png" alt="" draggable="false">
+          </div>
         </div>
 
         <!-- 仅页面展示的精巧像素画框四角装饰（不参与透明底 PNG 导出） -->
@@ -90,10 +92,14 @@
           <button id="btnQuickRestore" class="empty-restore" type="button" hidden></button>
         </div>
 
-        <!-- 右上角星露谷像素 HUD 操作组（撤回 + 音乐开关 + 昼夜木牌开关） -->
+        <!-- 右上角星露谷像素 HUD 操作组（撤回 + 特写放大 + 音乐开关 + 昼夜木牌开关） -->
         <div class="stage-hud-right">
           <button id="btnUndo" class="stage-pill stage-undo" type="button" hidden aria-label="撤回上一步" title="撤回上一步">
             <img class="px-icon" src="assets/ui/icon_undo.png" alt="" draggable="false">
+          </button>
+          <button id="btnZoomToggle" class="stage-pill stage-zoom-toggle" type="button" aria-pressed="false" aria-label="切换花口放大特写模式" title="花口放大特写（精细调花）">
+            <img id="zoomIcon" class="px-icon" src="assets/ui/icon_zoom_in.png" alt="" draggable="false">
+            <span id="zoomLabel">特写</span>
           </button>
           <button id="btnAudioToggle" class="stage-pill stage-audio-toggle" type="button" aria-label="开启或静音背景音乐" title="轻柔背景音乐：开启">
             <img id="audioIcon" class="px-icon" src="assets/ui/icon_music_on.png" alt="" draggable="false">

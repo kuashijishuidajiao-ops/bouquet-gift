@@ -19,6 +19,9 @@
 
   const CATEGORY_RANK = { 叶材: 0, 配花: 1, 主花: 2 };
   const MAX_UNDO = 30;
+  const ZOOM_SCALE = 1.65;
+  const ZOOM_DEFAULT_TX = -(ZOOM_SCALE - 1) / 2;
+  const ZOOM_DEFAULT_TY = -0.04;
   let pendingWrites = 0;
 
   const state = {
@@ -38,12 +41,14 @@
       sceneMode: 'auto',  // 'auto' | 'day' | 'night'
     },
     activeScene: 'day',   // 当前实际呈现的场景：'day' | 'night'
+    zoom: { active: false, tx: 0, ty: 0 }, // 花口放大特写镜头状态
     images: new Map(),    // type -> { cfg, img, src, aspect, mask }
     sceneImages: { day: null, night: null },
     wrapperImg: null,
   };
 
   const stage = $('#stage');
+  const stageCamera = $('#stageCamera');
   const flowersCanvas = $('#flowersCanvas');
   const flowersLayer = $('#flowers');
   const wrapperBack = $('#wrapperBack');
@@ -69,6 +74,7 @@
   const emptyState = $('#emptyState');
   const btnQuickRestore = $('#btnQuickRestore');
   const btnUndo = $('#btnUndo');
+  const btnZoomToggle = $('#btnZoomToggle');
   const btnAudioToggle = $('#btnAudioToggle');
   const btnSceneToggle = $('#btnSceneToggle');
   const dock = $('#dock');
@@ -285,6 +291,46 @@
     const muted = window.BouquetAudio.toggleMute();
     syncAudioButton(muted);
     toast(muted ? '已静音背景音乐与音效' : '♪ 轻柔背景音乐已开启');
+  }
+
+  function applyCameraTransform(isPanning) {
+    if (!stageCamera) return;
+    const active = Boolean(state.zoom.active);
+    if (active) {
+      const s = ZOOM_SCALE;
+      state.zoom.tx = clamp(state.zoom.tx, 1 - s, 0);
+      state.zoom.ty = clamp(state.zoom.ty, 1 - s, 0);
+      stageCamera.style.transform = `translate(${(state.zoom.tx * 100).toFixed(3)}%, ${(state.zoom.ty * 100).toFixed(3)}%) scale(${s})`;
+    } else {
+      state.zoom.tx = 0;
+      state.zoom.ty = 0;
+      stageCamera.style.transform = 'translate(0%, 0%) scale(1)';
+    }
+    stage.classList.toggle('is-zoomed', active);
+    stage.classList.toggle('is-panning', Boolean(isPanning));
+    stageCamera.classList.toggle('is-panning', Boolean(isPanning));
+  }
+
+  function setZoomMode(active, opts) {
+    const next = Boolean(active);
+    const silent = Boolean(opts && opts.silent);
+    state.zoom.active = next;
+    state.zoom.tx = next ? ZOOM_DEFAULT_TX : 0;
+    state.zoom.ty = next ? ZOOM_DEFAULT_TY : 0;
+    if (btnZoomToggle) {
+      btnZoomToggle.classList.toggle('is-active', next);
+      btnZoomToggle.setAttribute('aria-pressed', next ? 'true' : 'false');
+      const iconEl = $('#zoomIcon');
+      const labelEl = $('#zoomLabel');
+      if (iconEl) iconEl.src = next ? 'assets/ui/icon_zoom_out.png' : 'assets/ui/icon_zoom_in.png';
+      if (labelEl) labelEl.textContent = next ? '全景' : '特写';
+      btnZoomToggle.title = next ? '切回花束全景' : '花口放大特写（精细调花）';
+    }
+    applyCameraTransform(false);
+    if (!silent) {
+      if (window.BouquetAudio) window.BouquetAudio.playSoftClick();
+      toast(next ? '已放大至花口特写 · 拖空白处可微移视角' : '已切回花束全景');
+    }
   }
 
   function toggleSceneMode() {
@@ -1249,13 +1295,30 @@
   }
 
   function stagePoint(e) {
-    const r = stage.getBoundingClientRect();
+    const r = (stageCamera || stage).getBoundingClientRect();
     return {
       x: e.clientX - r.left,
       y: e.clientY - r.top,
       width: r.width,
       height: r.height,
     };
+  }
+
+  function startPan(e, onTapEmpty) {
+    const sr = stage.getBoundingClientRect();
+    state.drag = {
+      pointerId: e.pointerId,
+      kind: 'pan',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      originTx: state.zoom.tx,
+      originTy: state.zoom.ty,
+      stageW: sr.width || 1,
+      stageH: sr.height || 1,
+      moved: false,
+      onTapEmpty: onTapEmpty || null,
+    };
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   }
 
   // -------------------------------------------------------------- dragging & tap cycling
@@ -1275,11 +1338,18 @@
 
     const p = stagePoint(e);
 
-    // 收花展示模式：仅点花查看匿名留言，不可拖拽
+    // 收花展示模式：仅点花查看匿名留言，不可拖拽（特写态可拖空白平移）
     if (state.viewMode) {
       const hits = collectHits(p);
       if (!hits.length) {
-        if (state.selectedId) {
+        if (state.zoom.active) {
+          startPan(e, () => {
+            if (state.selectedId) {
+              state.selectedId = null;
+              render();
+            }
+          });
+        } else if (state.selectedId) {
           state.selectedId = null;
           render();
         }
@@ -1308,13 +1378,23 @@
     if (state.draft) {
       if (hitTestItem(state.draft, p).hit) {
         startDrag(e, p, 'draft', null, [], false);
+      } else if (state.zoom.active) {
+        startPan(e, null);
       }
       return;
     }
 
     const hits = collectHits(p);
     if (!hits.length) {
-      if (state.selectedId) {
+      if (state.zoom.active) {
+        startPan(e, () => {
+          if (state.selectedId) {
+            state.selectedId = null;
+            state.overlapIds = [];
+            render();
+          }
+        });
+      } else if (state.selectedId) {
         state.selectedId = null;
         state.overlapIds = [];
         render();
@@ -1374,6 +1454,13 @@
       noteBubble.hidden = true;
     }
 
+    if (d.kind === 'pan') {
+      state.zoom.tx = clamp(d.originTx + dxPx / d.stageW, 1 - ZOOM_SCALE, 0);
+      state.zoom.ty = clamp(d.originTy + dyPx / d.stageH, 1 - ZOOM_SCALE, 0);
+      applyCameraTransform(true);
+      return;
+    }
+
     const item = d.kind === 'draft' ? state.draft : state.flowers.find((f) => f.id === d.id);
     if (!item) return;
     if (d.kind === 'draft') item.userMoved = true;
@@ -1415,6 +1502,14 @@
     state.drag = null;
     if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
     try { stage.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+
+    if (d.kind === 'pan') {
+      applyCameraTransform(false);
+      if (!d.moved && d.onTapEmpty) {
+        d.onTapEmpty();
+      }
+      return;
+    }
 
     if (d.moved) {
       state.lastTap = null;
@@ -2302,6 +2397,12 @@
       e.stopPropagation();
       undoLastAction();
     });
+    if (btnZoomToggle) {
+      btnZoomToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setZoomMode(!state.zoom.active);
+      });
+    }
     if (btnAudioToggle) {
       btnAudioToggle.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -2464,6 +2565,12 @@
       })),
       activeCategory: state.activeCategory,
       activeScene: state.activeScene,
+      zoom: {
+        active: state.zoom.active,
+        scale: state.zoom.active ? ZOOM_SCALE : 1,
+        tx: Number(state.zoom.tx.toFixed(4)),
+        ty: Number(state.zoom.ty.toFixed(4)),
+      },
       sceneLoaded: { day: Boolean(state.sceneImages.day), night: Boolean(state.sceneImages.night) },
       coverOffset: state.settings.coverOffset,
       loadedAssets: state.images.size,
