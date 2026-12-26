@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f2ebdd">
+  <meta name="format-detection" content="telephone=no">
+  <title>一起插一捧花</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 全屏星露谷实木小酒吧昼夜像素背景（电脑宽屏自然展开酒架与壁灯，手机居中对准大木窗与吧台） -->
+  <div id="sceneBackdrop" class="scene-backdrop" aria-hidden="true">
+    <div class="scene-layer scene-day"></div>
+    <div class="scene-layer scene-night"></div>
+    <div class="scene-atmosphere"></div>
+    <!-- 顶部重磅布艺麻绳彩旗（白天手作棉麻微风摆动，夜晚点亮暖金串灯）+ 停在麻绳上的星露谷彩色鹦鹉 -->
+    <div class="scene-bunting scene-bunting-left">
+      <img class="bunting-img bunting-day" src="assets/decor/bunting_day_left.png" alt="" draggable="false">
+      <img class="bunting-img bunting-night" src="assets/decor/bunting_night_left.png" alt="" draggable="false">
+      <img id="parrotSun" class="bunting-parrot bunting-parrot-sun" src="assets/decor/parrot_sun_idle.png" alt="" draggable="false">
+      <img id="parrotEmerald" class="bunting-parrot bunting-parrot-emerald" src="assets/decor/parrot_emerald_idle.png" alt="" draggable="false">
+    </div>
+    <div class="scene-bunting scene-bunting-right">
+      <img class="bunting-img bunting-day" src="assets/decor/bunting_day_right.png" alt="" draggable="false">
+      <img class="bunting-img bunting-night" src="assets/decor/bunting_night_right.png" alt="" draggable="false">
+      <img id="parrotScarlet" class="bunting-parrot bunting-parrot-scarlet" src="assets/decor/parrot_scarlet_idle.png" alt="" draggable="false">
+    </div>
+  </div>
+
+  <!-- 全屏像素动态特效层（夜晚萤火虫、白天微风花瓣、插花欢呼彩带与爱心） -->
+  <canvas id="ambianceCanvas" class="ambiance-canvas" aria-hidden="true"></canvas>
+
+  <div id="app">
+    <!-- 加载遮罩 -->
+    <div id="loading" class="loading" role="status" aria-live="polite">
+      <div class="loading-inner">
+        <div class="loading-text">花材加载中…</div>
+        <div id="loadingProgress" class="loading-progress"></div>
+      </div>
+    </div>
+
+    <!-- 画布区：极简留白，突出花束本身 -->
+    <main class="stage-wrap">
+      <div id="stage" class="stage" aria-label="花束画布">
+        <!-- 仅页面展示的柔和落地影（不参与透明底 PNG 导出） -->
+        <div class="wrapper-shadow" aria-hidden="true"></div>
+        <!-- 后层包装纸 z:1 -->
+        <img id="wrapperBack" class="wrapper-layer wrapper-back" alt="" draggable="false">
+        <!-- 花朵真实掩映光影合成层 z:2（与导出管线 100% 同源，pointer-events: none） -->
+        <canvas id="flowersCanvas" class="flowers-canvas" aria-hidden="true"></canvas>
+        <!-- 花朵几何占位与交互辅助层 z:2（保持原有 DOM 语义与测试选择器兼容） -->
+        <div id="flowers" class="flowers"></div>
+        <!-- 前层包装纸 z:3（沿真实波浪翻折轮廓裁切 + 袋口内影），pointer-events: none -->
+        <canvas id="wrapperFront" class="wrapper-layer wrapper-front" aria-hidden="true"></canvas>
+
+        <!-- 同平面星露谷风窗台小鸟与吧台散落花瓣（全部 pointer-events: none，不阻挡任何操作） -->
+        <div class="stage-companions" aria-hidden="true">
+          <!-- 白天：吧台散落小花瓣 + 两只正统星露谷风像素小鸟（插花完成欢呼雀跃！） -->
+          <img class="bar-petals bar-petals-left" src="assets/decor/bar_petals_left.png" alt="" draggable="false">
+          <img class="bar-petals bar-petals-right" src="assets/decor/bar_petals_right.png" alt="" draggable="false">
+          <img id="birdLeft" class="stage-bird stage-bird-left" src="assets/decor/bird_blue_idle.png" alt="" draggable="false">
+          <img id="birdRight" class="stage-bird stage-bird-right" src="assets/decor/bird_robin_idle.png" alt="" draggable="false">
+        </div>
+
+        <!-- 仅页面展示的精巧像素画框四角装饰（不参与透明底 PNG 导出） -->
+        <span class="stage-corner sc-tl" aria-hidden="true"></span>
+        <span class="stage-corner sc-tr" aria-hidden="true"></span>
+        <span class="stage-corner sc-bl" aria-hidden="true"></span>
+        <span class="stage-corner sc-br" aria-hidden="true"></span>
+
+        <!-- 匿名留言浮窗气泡（星露谷 RPG 对话框风） -->
+        <div id="noteBubble" class="note-bubble" hidden role="status" aria-live="polite">
+          <div id="noteBubbleText" class="note-bubble-text"></div>
+          <div id="noteBubbleMeta" class="note-bubble-meta"></div>
+        </div>
+
+        <!-- 空花捧轻提示（星露谷雕花木牌） -->
+        <div id="emptyState" class="empty-state" hidden>
+          <div class="empty-hint">
+            <img class="px-icon" src="assets/ui/icon_blossom.png" alt="" draggable="false">
+            <span>选一枝花，放进这捧花里</span>
+          </div>
+          <button id="btnQuickRestore" class="empty-restore" type="button" hidden></button>
+        </div>
+
+        <!-- 右上角星露谷像素 HUD 操作组（撤回 + 音乐开关 + 昼夜木牌开关） -->
+        <div class="stage-hud-right">
+          <button id="btnUndo" class="stage-pill stage-undo" type="button" hidden aria-label="撤回上一步" title="撤回上一步">
+            <img class="px-icon" src="assets/ui/icon_undo.png" alt="" draggable="false">
+          </button>
+          <button id="btnAudioToggle" class="stage-pill stage-audio-toggle" type="button" aria-label="开启或静音背景音乐" title="轻柔背景音乐：开启">
+            <img id="audioIcon" class="px-icon" src="assets/ui/icon_music_on.png" alt="" draggable="false">
+          </button>
+          <button id="btnSceneToggle" class="stage-pill stage-scene-toggle" type="button" aria-label="切换白天与夜晚场景" title="切换小酒吧白天 / 夜晚">
+            <img id="sceneIcon" class="px-icon" src="assets/ui/icon_sun.png" alt="" draggable="false">
+            <span id="sceneLabel">白昼</span>
+          </button>
+        </div>
+
+        <!-- 长按 2 秒进入管理面板的隐藏热区 -->
+        <div id="adminHotspot" class="admin-hotspot" aria-hidden="true">
+          <span class="hotspot-ring"></span>
+        </div>
+      </div>
+    </main>
+
+    <!-- 底部：微调条 + 选花栏（编辑模式） -->
+    <section id="dock" class="dock">
+      <div id="editorBar" class="editor-bar" hidden>
+        <div class="editor-meta-row">
+          <span id="editorName" class="editor-name"></span>
+          <span id="editorLayerInfo" class="editor-layer-info"></span>
+          <button id="btnCycleOverlap" class="btn-chip" type="button" hidden>换重叠花</button>
+        </div>
+        <div class="editor-row note-row">
+          <input id="noteInput" class="note-input" type="text" maxlength="60" placeholder="留一句匿名留言（可选）" aria-label="匿名留言">
+        </div>
+        <div class="editor-row angle-row">
+          <label class="editor-label" for="angleSlider">角度</label>
+          <div class="slider-track-wrap">
+            <span class="slider-zero-tick" aria-hidden="true"></span>
+            <input id="angleSlider" class="angle-slider" type="range" min="-60" max="60" step="1" value="0" aria-label="旋转角度">
+          </div>
+          <button id="angleValue" class="angle-value" type="button" title="点击归零角度" aria-label="重置旋转角度为 0 度">0°</button>
+        </div>
+        <div class="editor-row actions-row">
+          <button id="btnBackLayer" class="btn btn-ghost btn-compact" type="button">后移</button>
+          <button id="btnFrontLayer" class="btn btn-ghost btn-compact" type="button">前移</button>
+          <button id="btnFlip" class="btn btn-ghost btn-compact" type="button" aria-pressed="false">翻转</button>
+          <button id="btnDelete" class="btn btn-danger btn-compact" type="button" hidden>删除</button>
+          <span class="spacer"></span>
+          <button id="btnCancel" class="btn btn-ghost btn-compact" type="button" hidden>取消</button>
+          <button id="btnDone" class="btn btn-primary" type="button">插好了</button>
+        </div>
+      </div>
+
+      <div id="trayWrap" class="tray-wrap">
+        <div class="tray-top">
+          <div id="categoryTabs" class="cat-tabs" role="tablist" aria-label="花材分类"></div>
+          <div id="trayHint" class="tray-hint">点花放入花束</div>
+        </div>
+        <div class="tray-scroll-wrap">
+          <div id="tray" class="tray" role="list" aria-label="花材列表"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部：收花展示栏（?view=1 或进入收花模式时显示） -->
+    <section id="giftFooter" class="gift-footer" hidden>
+      <div class="gift-title">朋友们一起为你插了一捧花</div>
+      <div id="giftSubtitle" class="gift-subtitle"></div>
+      <div class="gift-actions">
+        <button id="btnNextNote" class="btn btn-soft btn-compact" type="button" hidden>翻看留言</button>
+        <button id="btnGiftSave" class="btn btn-primary btn-compact" type="button">保存花束图</button>
+        <button id="btnExitView" class="btn btn-ghost btn-compact" type="button">继续插花</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 隐藏管理面板 -->
+  <div id="adminPanel" class="panel" hidden>
+    <div class="panel-card" role="dialog" aria-modal="true" aria-label="管理面板">
+      <div class="panel-head">
+        <h2>管理面板</h2>
+        <button id="adminClose" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <p class="panel-meta">房间：<span id="adminRoom">default</span>（<span id="adminStorageMode">本地单机</span>）· 已插 <span id="adminCount">0</span> 枝 · <span id="adminNoteCount">0</span> 条留言</p>
+        <div id="adminSummary" class="admin-summary" hidden></div>
+
+        <button id="btnExport" class="btn btn-primary btn-block" type="button">导出透明底 PNG（1080×1350）</button>
+        <button id="btnExportScene" class="btn btn-soft btn-block" type="button">导出小酒吧氛围纪念图（1080×1350）</button>
+        <button id="btnExportCard" class="btn btn-block" type="button">导出奶油底分享图（1080×1350）</button>
+        <button id="btnCopyList" class="btn btn-block" type="button">一键复制花材清单</button>
+        <button id="btnEnterView" class="btn btn-block" type="button">进入收花展示模式（查看匿名留言）</button>
+        <button id="btnCopyCoopLink" class="btn btn-soft btn-block" type="button">复制共创链接（发给朋友一起插花）</button>
+        <button id="btnCopyGiftLink" class="btn btn-block" type="button">复制收花展示链接（发给收花人看留言）</button>
+
+        <div class="backup-box">
+          <div class="backup-head">
+            <span>本地存档（防误删 / 清图可恢复）</span>
+            <button id="btnSaveBackup" class="btn btn-small" type="button">立即存档</button>
+          </div>
+          <div id="backupList" class="backup-list"></div>
+        </div>
+
+        <div class="calib">
+          <label class="calib-label" for="arcSlider">
+            <span>前层包装纸翻折遮挡微调</span>
+            <output id="arcValue" for="arcSlider">默认</output>
+          </label>
+          <input id="arcSlider" class="calib-slider" type="range" min="-0.10" max="0.12" step="0.002" value="0">
+          <div class="calib-actions">
+            <button id="btnArcReset" class="btn btn-small" type="button">恢复校准默认</button>
+          </div>
+        </div>
+
+        <button id="btnClear" class="btn btn-danger btn-block" type="button">清空当前花束（清空前会自动存本地档）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通用弹窗（导出预览 / 文本复制回退 / 确认框） -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalActions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText" class="toast-text"></span>
+    <button id="toastAction" class="toast-action" type="button" hidden></button>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/imageUtils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/ambiance.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
