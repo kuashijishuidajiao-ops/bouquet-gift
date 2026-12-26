@@ -377,7 +377,8 @@
 
     const drawPass = (shCfg, applyFilter) => {
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.translate(pivotX, pivotY);
       ctx.rotate(angleRad);
       if (flower.flipX) ctx.scale(-1, 1);
@@ -738,9 +739,12 @@
     fctx.clearRect(0, 0, W, H);
     sctx.clearRect(0, 0, W, H);
     wctx.clearRect(0, 0, W, H);
-    fctx.imageSmoothingEnabled = false;
+    fctx.imageSmoothingEnabled = true;
+    fctx.imageSmoothingQuality = 'high';
     sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
     wctx.imageSmoothingEnabled = true;
+    wctx.imageSmoothingQuality = 'high';
 
     const hasFilter = 'filter' in fctx;
     const occlusions = computeFlowerOcclusions(items, rot, { width: W, height: H });
@@ -776,7 +780,8 @@
         sctx.globalCompositeOperation = 'source-over';
         sctx.filter = 'none';
         sctx.clearRect(0, 0, W, H);
-        sctx.imageSmoothingEnabled = false;
+        sctx.imageSmoothingEnabled = true;
+        sctx.imageSmoothingQuality = 'high';
         drawLocal(sctx);
         sctx.globalCompositeOperation = 'source-in';
         sctx.fillStyle = preset.contact.color;
@@ -824,7 +829,8 @@
           sctx.save();
           sctx.globalCompositeOperation = 'source-over';
           sctx.clearRect(0, 0, W, H);
-          sctx.imageSmoothingEnabled = false;
+          sctx.imageSmoothingEnabled = true;
+          sctx.imageSmoothingQuality = 'high';
           drawLocal(sctx);
           sctx.globalCompositeOperation = 'source-in';
           sctx.fillStyle = hexColor;
@@ -864,7 +870,8 @@
 
       fctx.save();
       fctx.globalCompositeOperation = 'source-over';
-      fctx.imageSmoothingEnabled = false;
+      fctx.imageSmoothingEnabled = true;
+      fctx.imageSmoothingQuality = 'high';
       if (hasFilter) {
         const parts = [`brightness(${lit.toFixed(3)})`];
         if (Math.abs(con - 1) > 0.005) parts.push(`contrast(${con.toFixed(3)})`);
@@ -955,7 +962,8 @@
     }
 
     targetCtx.save();
-    targetCtx.imageSmoothingEnabled = false;
+    targetCtx.imageSmoothingEnabled = true;
+    targetCtx.imageSmoothingQuality = 'high';
     targetCtx.drawImage(scratch.wrapperShadow, 0, 0, W, H);
     targetCtx.drawImage(scratch.flowers, 0, 0, W, H);
     targetCtx.restore();

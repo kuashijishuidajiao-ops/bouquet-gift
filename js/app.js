@@ -49,9 +49,9 @@
   const wrapperBack = $('#wrapperBack');
   const wrapperFront = $('#wrapperFront');
 
-  // 实时光影合成画布尺寸（严格 4:5，648×810 ≈ 0.6× 1080×1350，锐利且拖拽流畅）
-  const STAGE_SHADE_W = 648;
-  const STAGE_SHADE_H = 810;
+  // 实时光影合成画布尺寸（与导出画布 1:1 同精度，配合超采样消除细枝叶锯齿）
+  const STAGE_SHADE_W = 1080;
+  const STAGE_SHADE_H = 1350;
   const stageShadeScratch = {};
   const stageShadeCaches = {
     wrapperMask: null,
@@ -2376,6 +2376,16 @@
     });
 
     document.addEventListener('keydown', onKeyDown);
+
+    const trayEl = $('#tray');
+    if (trayEl) {
+      trayEl.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && trayEl.scrollWidth > trayEl.clientWidth) {
+          e.preventDefault();
+          trayEl.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+    }
 
     bindLongPress();
 

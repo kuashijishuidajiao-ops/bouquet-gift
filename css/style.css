@@ -398,7 +398,7 @@ button { -webkit-appearance: none; appearance: none; }
   height: 100%;
   z-index: 2;
   pointer-events: none;
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 
 .flowers {
@@ -419,7 +419,7 @@ button { -webkit-appearance: none; appearance: none; }
   width: 100%;
   height: auto;
   transform-origin: var(--rot-origin-x) var(--rot-origin-y);
-  image-rendering: pixelated;
+  image-rendering: auto;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -1075,7 +1075,7 @@ body.theme-night .stage-scene-toggle {
   height: 42px;
   object-fit: contain;
   display: block;
-  image-rendering: pixelated;
+  image-rendering: auto;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -1090,6 +1090,64 @@ body.theme-night .stage-scene-toggle {
   color: var(--ink);
   text-shadow: 1px 1px 0 rgba(255, 244, 214, .85);
   pointer-events: none;
+}
+
+/* ---------- 桌面宽屏：放宽花篮、放大花材卡并显示实木滚轮条 ---------- */
+@media (min-width: 900px) {
+  #app {
+    max-width: min(1040px, 94vw);
+  }
+  .stage {
+    width: min(100vw, 580px, calc((var(--vh) - var(--dock-h) - 8px) * 0.8));
+    height: calc(min(100vw, 580px, calc((var(--vh) - var(--dock-h) - 8px) * 0.8)) * 1.25);
+  }
+  .dock {
+    width: min(960px, 92vw);
+    padding: 2px 6px 4px;
+  }
+  .gift-footer {
+    width: min(600px, 92vw);
+  }
+  .editor-bar {
+    max-width: 680px;
+    margin: 0 auto 6px;
+  }
+  .cat-tab {
+    font-size: 12px;
+    padding: 3px 9px;
+  }
+  .tray-hint {
+    font-size: 12px;
+  }
+  .tray {
+    gap: 8px;
+    padding: 4px 6px 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--wood-soft) var(--parchment-deep);
+  }
+  .tray::-webkit-scrollbar {
+    display: block;
+    height: 7px;
+  }
+  .tray::-webkit-scrollbar-track {
+    background: var(--parchment-deep);
+    border: 1px solid #c48e4f;
+  }
+  .tray::-webkit-scrollbar-thumb {
+    background: var(--wood-soft);
+    border: 1px solid var(--wood-dark);
+  }
+  .tray-item {
+    width: 82px;
+    gap: 3px;
+  }
+  .tray-thumb {
+    width: 62px;
+    height: 58px;
+  }
+  .tray-name {
+    font-size: 11px;
+  }
 }
 
 /* ---------- 管理面板：星露谷雕花木框菜单 ---------- */
