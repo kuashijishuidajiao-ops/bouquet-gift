@@ -185,6 +185,7 @@
     constructor(baseUrl) {
       this.mode = 'remote';
       this.baseUrl = baseUrl || '/api/bouquet';
+      this.lastServerUpdatedAt = 0;
     }
 
     async _request(url, options) {
@@ -204,19 +205,27 @@
     }
 
     _toResult(roomId, data, fallbackFlowers) {
+      const serverTs = Number(data && data.updatedAt) || 0;
+      if (serverTs > 0) {
+        this.lastServerUpdatedAt = Math.max(this.lastServerUpdatedAt, serverTs);
+      }
       return {
         roomId,
         flowers: normalizeFlowers(data && data.flowers ? data.flowers : fallbackFlowers),
-        updatedAt: (data && Number(data.updatedAt)) || Date.now(),
+        updatedAt: serverTs,
       };
     }
 
     async load(roomId) {
       const data = await this._request(`${this.baseUrl}?room=${encodeURIComponent(roomId)}&_t=${Date.now()}`);
+      const serverTs = Number(data && data.updatedAt) || 0;
+      if (serverTs > 0) {
+        this.lastServerUpdatedAt = Math.max(this.lastServerUpdatedAt, serverTs);
+      }
       return {
         roomId,
         flowers: normalizeFlowers(data && data.flowers ? data.flowers : []),
-        updatedAt: (data && Number(data.updatedAt)) || 0,
+        updatedAt: serverTs,
       };
     }
 
@@ -268,7 +277,11 @@
     }
 
     async clear(roomId) {
-      await this._request(`${this.baseUrl}?room=${encodeURIComponent(roomId)}`, { method: 'DELETE' });
+      const data = await this._request(`${this.baseUrl}?room=${encodeURIComponent(roomId)}`, { method: 'DELETE' });
+      const serverTs = Number(data && data.updatedAt) || 0;
+      if (serverTs > 0) {
+        this.lastServerUpdatedAt = Math.max(this.lastServerUpdatedAt, serverTs);
+      }
       return [];
     }
   }

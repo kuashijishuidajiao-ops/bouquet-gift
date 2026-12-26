@@ -171,6 +171,13 @@
     return BouquetBackupStore.create(roomId, state.flowers, reason, opts);
   }
 
+  function syncServerWatermark(ts) {
+    const serverTs = Number(ts) || Number(storage.lastServerUpdatedAt) || 0;
+    if (serverTs > 0) {
+      state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, serverTs);
+    }
+  }
+
   async function undoLastAction() {
     if (!state.undoStack.length) return;
     if (window.BouquetAudio) window.BouquetAudio.playSoftClick();
@@ -179,11 +186,7 @@
     pendingWrites++;
     try {
       const saved = await storage.save(roomId, targetFlowers);
-      if (saved && saved.updatedAt) {
-        state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, saved.updatedAt);
-      } else {
-        state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, Date.now());
-      }
+      syncServerWatermark(saved && saved.updatedAt);
       state.flowers = Array.isArray(saved && saved.flowers) ? saved.flowers : targetFlowers;
       state.draft = null;
       if (state.selectedId && !state.flowers.some((f) => f.id === state.selectedId)) {
@@ -220,11 +223,7 @@
     pendingWrites++;
     try {
       const saved = await storage.save(roomId, restored);
-      if (saved && saved.updatedAt) {
-        state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, saved.updatedAt);
-      } else {
-        state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, Date.now());
-      }
+      syncServerWatermark(saved && saved.updatedAt);
       state.flowers = Array.isArray(saved && saved.flowers) ? saved.flowers : restored;
       state.draft = null;
       state.selectedId = null;
@@ -1466,7 +1465,7 @@
     pendingWrites++;
     try {
       const res = await storage.updateFlower(roomId, id, patch, targetIndex);
-      state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, Date.now());
+      syncServerWatermark();
       if (Array.isArray(res)) {
         state.flowers = res;
         if (state.selectedId && !state.flowers.some((f) => f.id === state.selectedId)) {
@@ -1590,7 +1589,7 @@
     pendingWrites++;
     try {
       const res = await storage.moveFlower(roomId, id, dir, { manualLayer: true });
-      state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, Date.now());
+      syncServerWatermark();
       if (Array.isArray(res)) {
         state.flowers = res;
         state.selectedId = id;
@@ -1624,7 +1623,7 @@
     pendingWrites++;
     try {
       const res = await storage.removeFlower(roomId, target.id);
-      state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, Date.now());
+      syncServerWatermark();
       state.flowers = Array.isArray(res) ? res : state.flowers.filter((f) => f.id !== target.id);
       state.selectedId = null;
       state.overlapIds = [];
@@ -1681,7 +1680,7 @@
 
     try {
       const res = await storage.addFlower(roomId, flower, insertIndex);
-      state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, Date.now());
+      syncServerWatermark();
       if (Array.isArray(res)) {
         state.flowers = res;
       } else {
@@ -1814,7 +1813,7 @@
     pendingWrites++;
     try {
       await storage.clear(roomId);
-      state.lastRemoteUpdatedAt = Math.max(state.lastRemoteUpdatedAt, Date.now());
+      syncServerWatermark();
     } catch (err) {
       console.warn('[clear] 清空存储失败', err);
     } finally {
